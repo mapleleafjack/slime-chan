@@ -3,35 +3,12 @@
 import type React from "react"
 import { useState, useEffect, useRef } from "react"
 import DebugMenu from "./DebugMenu"
-import ConfirmDialog from "./ConfirmDialog"
 import { Button } from "pixel-retroui"
-import { useAuth } from "@/context/authContext"
 
-interface MainMenuProps {
-  onShowAuth?: () => void
-}
-
-const MainMenu: React.FC<MainMenuProps> = ({ onShowAuth }) => {
+const MainMenu: React.FC = () => {
   const [showDebug, setShowDebug] = useState(false)
-  const [showConfirmDialog, setShowConfirmDialog] = useState(false)
   const debugMenuRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLDivElement>(null)
-  const { logout, user, isAuthenticated } = useAuth()
-
-  const handleAuthButtonClick = () => {
-    if (isAuthenticated) {
-      // Show logout confirmation
-      setShowConfirmDialog(true)
-    } else {
-      // Show login/register screen
-      onShowAuth?.()
-    }
-  }
-
-  const handleConfirmLogout = async () => {
-    setShowConfirmDialog(false)
-    await logout()
-  }
 
   // Handle clicks outside the debug menu
   useEffect(() => {
@@ -86,22 +63,6 @@ const MainMenu: React.FC<MainMenuProps> = ({ onShowAuth }) => {
             {showDebug ? "✕" : "⚙️"}
           </Button>
         </div>
-        
-        <Button
-          onClick={handleAuthButtonClick}
-          bg="rgba(0, 0, 0, 0.85)"
-          textColor="white"
-          borderColor="rgba(255,255,255,0.3)"
-          title={isAuthenticated ? `Logout (${user?.username})` : "Login / Register to save progress"}
-          style={{
-            minWidth: "50px",
-            height: "50px",
-            fontSize: "20px",
-            boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
-          }}
-        >
-          {isAuthenticated ? "🚪" : "💾"}
-        </Button>
       </div>
 
       {/* Debug panels */}
@@ -109,19 +70,6 @@ const MainMenu: React.FC<MainMenuProps> = ({ onShowAuth }) => {
         <div ref={debugMenuRef} style={{ pointerEvents: "auto" }}>
           <DebugMenu />
         </div>
-      )}
-
-      {/* Logout Confirmation Dialog */}
-      {showConfirmDialog && (
-        <ConfirmDialog
-          title="Logout Confirmation"
-          message="Are you sure you want to logout? Your current progress has been saved."
-          confirmText="Logout"
-          cancelText="Cancel"
-          onConfirm={handleConfirmLogout}
-          onCancel={() => setShowConfirmDialog(false)}
-          confirmColor="#dc2626"
-        />
       )}
     </div>
   )

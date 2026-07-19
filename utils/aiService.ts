@@ -196,7 +196,10 @@ Be mysterious wisdom incarnate, yet a genuine companion.`
 }
 
 /**
- * Call DeepSeek API
+ * Call DeepSeek API (non-thinking mode: deepseek-chat)
+ * 
+ * Uses DeepSeek-V3.2-Exp in conversational mode for fast, natural responses.
+ * For complex reasoning tasks, use aiReasoningService.ts with deepseek-reasoner instead.
  */
 export const callAI = async (config: AIConfig, messages: AIMessage[]): Promise<AIResponse> => {
   try {

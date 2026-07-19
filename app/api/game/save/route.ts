@@ -1,6 +1,6 @@
 /**
  * API Route: POST /api/game/save
- * Save game state for the authenticated user
+ * Save game state for the given device ID
  */
 
 import { NextResponse } from 'next/server'
@@ -10,26 +10,18 @@ import type { GameState, GameStateResponse } from '@/types/authTypes'
 
 export async function POST(request: NextRequest) {
   try {
-    const sessionId = request.cookies.get('session')?.value
-
-    if (!sessionId) {
-      return NextResponse.json<GameStateResponse>(
-        { success: false, message: 'Not authenticated' },
-        { status: 401 }
-      )
-    }
-
-    const session = await db.getSession(sessionId)
-    if (!session) {
-      return NextResponse.json<GameStateResponse>(
-        { success: false, message: 'Session expired' },
-        { status: 401 }
-      )
-    }
-
     const body = await request.json()
+    const { deviceId } = body
+
+    if (!deviceId || typeof deviceId !== 'string') {
+      return NextResponse.json<GameStateResponse>(
+        { success: false, message: 'Device ID is required' },
+        { status: 400 }
+      )
+    }
+
     const gameState: GameState = {
-      userId: session.userId,
+      deviceId,
       creatures: body.creatures || [],
       activeCreatureId: body.activeCreatureId || null,
       debugTime: body.debugTime || null,
@@ -38,9 +30,9 @@ export async function POST(request: NextRequest) {
     }
 
     console.log('💾 Saving to database:', {
-      userId: session.userId,
+      deviceId,
       creatureCount: gameState.creatures.length,
-      creatureDetails: gameState.creatures.map(c => ({
+      creatureDetails: gameState.creatures.map((c: { id: string; firstName: string; creatureType: string; conversationHistory?: unknown[] }) => ({
         id: c.id,
         name: c.firstName,
         type: c.creatureType,

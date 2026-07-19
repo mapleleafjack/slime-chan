@@ -1,6 +1,6 @@
 /**
- * API Route: GET /api/game/load
- * Load game state for the authenticated user
+ * API Route: GET /api/game/load?deviceId=xxx
+ * Load game state for the given device ID
  */
 
 import { NextResponse } from 'next/server'
@@ -10,27 +10,20 @@ import type { GameStateResponse } from '@/types/authTypes'
 
 export async function GET(request: NextRequest) {
   try {
-    const sessionId = request.cookies.get('session')?.value
+    const { searchParams } = new URL(request.url)
+    const deviceId = searchParams.get('deviceId')
 
-    if (!sessionId) {
+    if (!deviceId) {
       return NextResponse.json<GameStateResponse>(
-        { success: false, message: 'Not authenticated' },
-        { status: 401 }
+        { success: false, message: 'Device ID is required' },
+        { status: 400 }
       )
     }
 
-    const session = await db.getSession(sessionId)
-    if (!session) {
-      return NextResponse.json<GameStateResponse>(
-        { success: false, message: 'Session expired' },
-        { status: 401 }
-      )
-    }
-
-    const gameState = await db.loadGameState(session.userId)
+    const gameState = await db.loadGameState(deviceId)
 
     if (!gameState) {
-      console.log('ℹ️ No saved game found for user:', session.userId)
+      console.log('ℹ️ No saved game found for device:', deviceId)
       return NextResponse.json<GameStateResponse>(
         {
           success: true,
@@ -48,9 +41,9 @@ export async function GET(request: NextRequest) {
     }
 
     console.log('📥 Loading from database:', {
-      userId: session.userId,
+      deviceId,
       creatureCount: gameState.creatures?.length || 0,
-      creatureDetails: gameState.creatures?.map(c => ({
+      creatureDetails: gameState.creatures?.map((c: { id: string; firstName: string; creatureType: string; conversationHistory?: unknown[] }) => ({
         id: c.id,
         name: c.firstName,
         type: c.creatureType,

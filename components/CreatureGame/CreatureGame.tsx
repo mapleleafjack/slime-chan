@@ -16,11 +16,7 @@ import { DayPhase } from "@/utils/gameUtils"
 import { CreatureProvider, useCreature } from "@/context/creatureContext"
 import { useGamePersistence } from "@/hooks/useGamePersistence"
 
-interface CreatureGameProps {
-  onShowAuth?: () => void
-}
-
-const CreatureGameContent = ({ onShowAuth }: CreatureGameProps) => {
+const CreatureGameContent = () => {
   const { currentPhase, currentDateTime, dayPhaseOpacity } = useDayCycle()
   const { dispatch } = useCreature()
   
@@ -71,7 +67,7 @@ const CreatureGameContent = ({ onShowAuth }: CreatureGameProps) => {
 
   return (
     <div className="game-container">
-      <MainMenu onShowAuth={onShowAuth} />
+      <MainMenu />
       <div
         className={`slime-game ${currentPhase === DayPhase.DAY ? "day-mode" : ""}`}
         style={{ backgroundImage: `url(${backgroundImage})` }}
@@ -98,10 +94,10 @@ const CreatureGameContent = ({ onShowAuth }: CreatureGameProps) => {
   )
 }
 
-export default function CreatureGame({ onShowAuth }: CreatureGameProps) {
+export default function CreatureGame() {
   return (
     <CreatureProvider>
-      <CreatureGameContent onShowAuth={onShowAuth} />
+      <CreatureGameContent />
     </CreatureProvider>
   )
 }

@@ -4,7 +4,6 @@ import type React from "react"
 
 import { useEffect, useRef } from "react"
 import { useCreature, createInitialSlime, createInitialMushroom } from "@/context/creatureContext"
-import { useAuth } from "@/context/authContext"
 import { isSlime, isMushroom } from "@/types/creatureTypes"
 import Slime from "./creatures/Slime"
 import Mushroom from "./creatures/Mushroom"

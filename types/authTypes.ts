@@ -1,51 +1,17 @@
 /**
- * Authentication and user types for the Slime-chan game
+ * Game state and persistence types for the Slime-chan game
  */
 
 import type { CreatureData } from "./creatureTypes"
-import type { DayPhase } from "@/utils/gameUtils"
 
-// User profile
-export type User = {
-  id: string
-  username: string
-  createdAt: number
-  lastLogin: number
-}
-
-// Session data stored in Vercel KV
-export type Session = {
-  userId: string
-  username: string
-  createdAt: number
-  expiresAt: number
-}
-
-// Game state to persist
+// Game state to persist (keyed by anonymous device ID)
 export type GameState = {
-  userId: string
+  deviceId: string
   creatures: CreatureData[]
   activeCreatureId: string | null
   debugTime: Date | null
   lastSaved: number
   version: string // For future migration compatibility
-}
-
-// API request/response types
-export type LoginRequest = {
-  username: string
-  password: string
-}
-
-export type RegisterRequest = {
-  username: string
-  password: string
-}
-
-export type AuthResponse = {
-  success: boolean
-  message?: string
-  user?: User
 }
 
 export type GameStateResponse = {

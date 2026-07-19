@@ -4,52 +4,41 @@
  */
 
 import { useEffect, useCallback, useRef, useState, useMemo } from "react"
-import { useAuth } from "@/context/authContext"
+import { useDevice } from "@/context/deviceContext"
 import { useCreature } from "@/context/creatureContext"
 import { useDayCycle } from "@/context/dayCycleContext"
 import type { GameState } from "@/types/authTypes"
 
 const AUTO_SAVE_INTERVAL = 30000 // Save every 30 seconds
-const DEBOUNCE_DELAY = 500 // Debounce saves by 500ms (reduced for more responsive saves)
+const DEBOUNCE_DELAY = 500 // Debounce saves by 500ms
 
 export const useGamePersistence = () => {
-  const { isAuthenticated, user } = useAuth()
+  const { deviceId, isReady } = useDevice()
   const { state: creatureState, dispatch: creatureDispatch } = useCreature()
   const { debugTime, setDebugTime } = useDayCycle()
   
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const autoSaveIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const isLoadingRef = useRef(false)
-  const lastUserIdRef = useRef<string | null>(null)
   const lastMeaningfulStateRef = useRef<string>("")
   const previousCreaturesSignatureRef = useRef<string>("")
-  const hasLoadedRef = useRef(false) // Changed to ref to track across re-renders
-  const mountCounterRef = useRef(0) // Track component mounts
+  const hasLoadedRef = useRef(false)
+  const lastDeviceIdRef = useRef<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
 
-  // Load game state when user logs in
+  // Load game state on mount
   const loadGameState = useCallback(async () => {
-    console.log("🎯 loadGameState called:", { 
-      isAuthenticated, 
-      hasUser: !!user, 
-      isLoading: isLoadingRef.current,
-      hasLoaded: hasLoadedRef.current 
-    })
-    
-    if (!isAuthenticated || !user || isLoadingRef.current) {
-      console.log("❌ Skipping load:", { isAuthenticated, hasUser: !!user, isLoading: isLoadingRef.current })
+    if (!isReady || !deviceId || isLoadingRef.current) {
       return
     }
     
-    // Always load on mount/login - removed the hasLoaded guard to ensure data is loaded on page refresh
     isLoadingRef.current = true
     setIsLoading(true)
-    console.log("📦 Loading game state for user:", user.username)
+    console.log("📦 Loading game state for device:", deviceId)
     
     try {
-      const response = await fetch("/api/game/load", {
-        credentials: "include",
-        cache: "no-store", // Prevent browser caching
+      const response = await fetch(`/api/game/load?deviceId=${encodeURIComponent(deviceId)}`, {
+        cache: "no-store",
         headers: {
           "Cache-Control": "no-cache",
           "Pragma": "no-cache"
@@ -63,7 +52,7 @@ export const useGamePersistence = () => {
 
           console.log("📥 Loaded game state:", {
             creatureCount: gameState.creatures?.length || 0,
-            creatureDetails: gameState.creatures?.map(c => ({ 
+            creatureDetails: gameState.creatures?.map((c: { id: string; firstName: string; creatureType: string; conversationHistory?: unknown[] }) => ({ 
               id: c.id, 
               name: c.firstName, 
               type: c.creatureType,
@@ -79,7 +68,6 @@ export const useGamePersistence = () => {
           // Restore creatures
           if (gameState.creatures && gameState.creatures.length > 0) {
             gameState.creatures.forEach((creature) => {
-              // No migration needed - creatures without names should stay unnamed
               console.log(`  Adding creature: ${creature.firstName || creature.creatureType} (${creature.id})`)
               creatureDispatch({ type: "ADD_CREATURE", payload: creature })
             })
@@ -101,12 +89,12 @@ export const useGamePersistence = () => {
           }
 
           hasLoadedRef.current = true
-          lastUserIdRef.current = user.id
+          lastDeviceIdRef.current = deviceId
           console.log("✅ Game loaded successfully")
         } else {
           console.log("ℹ️ No saved game found, starting fresh")
           hasLoadedRef.current = true
-          lastUserIdRef.current = user.id
+          lastDeviceIdRef.current = deviceId
         }
       }
     } catch (error) {
@@ -115,14 +103,15 @@ export const useGamePersistence = () => {
       isLoadingRef.current = false
       setIsLoading(false)
     }
-  }, [isAuthenticated, user, creatureDispatch, setDebugTime])
+  }, [isReady, deviceId, creatureDispatch, setDebugTime])
 
   // Save game state
   const saveGameState = useCallback(async () => {
-    if (!isAuthenticated) return
+    if (!deviceId) return
 
     try {
-      const gameState: Partial<GameState> = {
+      const gameState = {
+        deviceId,
         creatures: creatureState.creatures,
         activeCreatureId: creatureState.activeCreatureId,
         debugTime,
@@ -130,7 +119,7 @@ export const useGamePersistence = () => {
 
       console.log("💾 Saving game state:", {
         creatureCount: gameState.creatures?.length,
-        creatureDetails: gameState.creatures?.map(c => ({ 
+        creatureDetails: gameState.creatures?.map((c: { id: string; firstName: string; creatureType: string; conversationHistory?: unknown[] }) => ({ 
           id: c.id, 
           name: c.firstName, 
           type: c.creatureType,
@@ -145,7 +134,6 @@ export const useGamePersistence = () => {
         headers: {
           "Content-Type": "application/json",
         },
-        credentials: "include",
         body: JSON.stringify(gameState),
       })
 
@@ -160,7 +148,7 @@ export const useGamePersistence = () => {
     } catch (error) {
       console.error("Failed to save game:", error)
     }
-  }, [isAuthenticated, creatureState.creatures, creatureState.activeCreatureId, debugTime])
+  }, [deviceId, creatureState.creatures, creatureState.activeCreatureId, debugTime])
 
   // Debounced save
   const debouncedSave = useCallback(() => {
@@ -173,45 +161,24 @@ export const useGamePersistence = () => {
     }, DEBOUNCE_DELAY)
   }, [saveGameState])
 
-  // Load game state on mount or when user logs in
+  // Load game state on mount or when deviceId changes
   useEffect(() => {
-    // Increment mount counter
-    mountCounterRef.current += 1
-    const currentMount = mountCounterRef.current
-    console.log(`🔍 Load effect triggered (mount #${currentMount}):`, { 
-      isAuthenticated, 
-      hasUser: !!user,
-      userId: user?.id,
-      hasLoaded: hasLoadedRef.current,
-      lastUserId: lastUserIdRef.current
-    })
-    
-    if (isAuthenticated && user) {
-      // Only load if:
-      // 1. We haven't loaded for this user yet, OR
-      // 2. The user ID actually changed (different user logged in)
-      const needsLoad = !hasLoadedRef.current || lastUserIdRef.current !== user.id
+    if (isReady && deviceId) {
+      const needsLoad = !hasLoadedRef.current || lastDeviceIdRef.current !== deviceId
       
       if (needsLoad) {
-        const reason = !hasLoadedRef.current ? 'first load' : 'user changed'
-        console.log(`🔄 Mount #${currentMount}: Triggering load (reason: ${reason})`)
+        const reason = !hasLoadedRef.current ? 'first load' : 'device changed'
+        console.log(`🔄 Triggering load (reason: ${reason})`)
         loadGameState()
       } else {
-        console.log(`⏭️ Mount #${currentMount}: Already loaded for user ${user.id}, skipping to prevent data loss`)
+        console.log(`⏭️ Already loaded for device ${deviceId}, skipping`)
       }
-    } else {
-      // Reset on logout
-      hasLoadedRef.current = false
-      lastUserIdRef.current = null
-      console.log(`🚪 Mount #${currentMount}: User logged out, resetting load state`)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, user?.id]) // Intentionally NOT including loadGameState to prevent re-triggering on user object changes
+  }, [isReady, deviceId, loadGameState])
 
   // Auto-save interval
   useEffect(() => {
-    if (!isAuthenticated) {
-      // Clear interval if user logs out
+    if (!deviceId) {
       if (autoSaveIntervalRef.current) {
         clearInterval(autoSaveIntervalRef.current)
         autoSaveIntervalRef.current = null
@@ -219,7 +186,6 @@ export const useGamePersistence = () => {
       return
     }
 
-    // Set up auto-save interval
     autoSaveIntervalRef.current = setInterval(() => {
       saveGameState()
     }, AUTO_SAVE_INTERVAL)
@@ -229,10 +195,9 @@ export const useGamePersistence = () => {
         clearInterval(autoSaveIntervalRef.current)
       }
     }
-  }, [isAuthenticated, saveGameState])
+  }, [deviceId, saveGameState])
 
   // Create a stable string representation of meaningful fields for comparison
-  // Only recalculates when the signature actually changes (not on every animation frame)
   const creaturesSignature = JSON.stringify(
     creatureState.creatures.map(c => ({
       id: c.id,
@@ -256,7 +221,6 @@ export const useGamePersistence = () => {
   }
 
   // Create a memoized version of meaningful state that only changes when important fields change
-  // Explicitly exclude animation-related fields (position, frames, isWalking, isJumping, etc.)
   const meaningfulState = useMemo(() => {
     return JSON.stringify({
       creatures: creatureState.creatures.map(creature => ({
@@ -267,11 +231,8 @@ export const useGamePersistence = () => {
         personality: creature.personality,
         capabilities: creature.capabilities,
         relationship: creature.relationship,
-        conversationHistory: creature.conversationHistory, // Track full conversation, not just length
-        // Only track mode changes, not current behavior or animation state
+        conversationHistory: creature.conversationHistory,
         mode: creature.mode,
-        // Explicitly NOT including: position, direction, isWalking, isJumping, 
-        // walkFrame, idleFrame, jumpFrame, isSleeping, currentBehavior - these are animation state
       })),
       activeCreatureId: creatureState.activeCreatureId,
     })
@@ -279,7 +240,7 @@ export const useGamePersistence = () => {
 
   // Save on important state changes (debounced)
   useEffect(() => {
-    if (!isAuthenticated || creatureState.creatures.length === 0 || !hasLoadedRef.current) {
+    if (!deviceId || creatureState.creatures.length === 0 || !hasLoadedRef.current) {
       return
     }
 
@@ -298,15 +259,16 @@ export const useGamePersistence = () => {
       lastMeaningfulStateRef.current = meaningfulState
       debouncedSave()
     }
-  }, [isAuthenticated, meaningfulState, debouncedSave, creatureState.creatures])
+  }, [deviceId, meaningfulState, debouncedSave, creatureState.creatures])
 
   // Save before page unload or when tab becomes hidden
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (isAuthenticated && creatureState.creatures.length > 0) {
+      if (deviceId && creatureState.creatures.length > 0) {
         console.log("💾 beforeunload: Saving game state")
         // Use sendBeacon for reliable save on page close
         const blob = new Blob([JSON.stringify({
+          deviceId,
           creatures: creatureState.creatures,
           activeCreatureId: creatureState.activeCreatureId,
           debugTime,
@@ -317,7 +279,7 @@ export const useGamePersistence = () => {
     }
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden' && isAuthenticated && creatureState.creatures.length > 0) {
+      if (document.visibilityState === 'hidden' && deviceId && creatureState.creatures.length > 0) {
         console.log("💾 visibilitychange: Saving game state")
         // Save when tab is hidden (more reliable than beforeunload)
         saveGameState()
@@ -331,7 +293,7 @@ export const useGamePersistence = () => {
       window.removeEventListener("beforeunload", handleBeforeUnload)
       document.removeEventListener("visibilitychange", handleVisibilityChange)
     }
-  }, [isAuthenticated, creatureState.creatures, creatureState.activeCreatureId, debugTime, saveGameState])
+  }, [deviceId, creatureState.creatures, creatureState.activeCreatureId, debugTime, saveGameState])
 
   return {
     saveGameState,

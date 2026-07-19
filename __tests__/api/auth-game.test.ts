@@ -1,81 +1,13 @@
 /**
- * Tests for authentication and game persistence logic
- * These tests verify the critical business logic for auth and save/load
+ * Tests for game persistence logic
+ * These tests verify the critical business logic for save/load
  * 
  * Note: These are unit tests for the core logic. Full integration tests
  * would require database setup and are better suited for E2E testing.
  */
 
-import { hash, compare } from 'bcrypt'
-import type { GameState, User } from '@/types/authTypes'
+import type { GameState } from '@/types/authTypes'
 import { createInitialSlime, createInitialMushroom } from '@/context/creatureContext'
-
-describe('Authentication Logic', () => {
-  describe('Password hashing', () => {
-    it('should hash passwords securely', async () => {
-      const password = 'mySecurePassword123'
-      const hashed = await hash(password, 10)
-
-      expect(hashed).toBeTruthy()
-      expect(hashed).not.toBe(password)
-      expect(hashed.length).toBeGreaterThan(20)
-    })
-
-    it('should verify correct passwords', async () => {
-      const password = 'mySecurePassword123'
-      const hashed = await hash(password, 10)
-
-      const isValid = await compare(password, hashed)
-      expect(isValid).toBe(true)
-    })
-
-    it('should reject incorrect passwords', async () => {
-      const password = 'mySecurePassword123'
-      const wrongPassword = 'wrongPassword'
-      const hashed = await hash(password, 10)
-
-      const isValid = await compare(wrongPassword, hashed)
-      expect(isValid).toBe(false)
-    })
-
-    it('should create different hashes for same password', async () => {
-      const password = 'mySecurePassword123'
-      const hash1 = await hash(password, 10)
-      const hash2 = await hash(password, 10)
-
-      expect(hash1).not.toBe(hash2)
-      
-      // But both should verify correctly
-      expect(await compare(password, hash1)).toBe(true)
-      expect(await compare(password, hash2)).toBe(true)
-    })
-  })
-
-  describe('User validation', () => {
-    it('should validate username requirements', () => {
-      const isValidUsername = (username: string): boolean => {
-        return username.length >= 3 && username.length <= 20 && /^[a-zA-Z0-9_]+$/.test(username)
-      }
-
-      expect(isValidUsername('validUser123')).toBe(true)
-      expect(isValidUsername('user_name')).toBe(true)
-      expect(isValidUsername('ab')).toBe(false) // Too short
-      expect(isValidUsername('this_is_a_very_long_username')).toBe(false) // Too long
-      expect(isValidUsername('user@name')).toBe(false) // Invalid characters
-      expect(isValidUsername('user name')).toBe(false) // No spaces
-    })
-
-    it('should validate password requirements', () => {
-      const isValidPassword = (password: string): boolean => {
-        return password.length >= 6
-      }
-
-      expect(isValidPassword('securepass')).toBe(true)
-      expect(isValidPassword('12345')).toBe(false)
-      expect(isValidPassword('')).toBe(false)
-    })
-  })
-})
 
 describe('Game State Persistence Logic', () => {
   describe('Game state serialization', () => {
